@@ -70,6 +70,7 @@ if ($method === 'GET' && $path === '/api/me') {
 }
 
 require_once dirname(__DIR__) . '/src/president-routes.php';
+require_once dirname(__DIR__) . '/src/file-code-routes.php';
 require_once dirname(__DIR__) . '/src/admin-routes.php';
 
 if ($method === 'GET' && $path === '/api/admin/users') {

@@ -14,6 +14,7 @@ set_exception_handler(function ($error) {
 $method = $_SERVER['REQUEST_METHOD'];
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $user = current_user();
+require dirname(__DIR__) . '/src/file-code-routes.php';
 require dirname(__DIR__) . '/src/admin-routes.php';
 require dirname(__DIR__) . '/src/document-routes.php';
 api_error('Unknown test endpoint.', 404);

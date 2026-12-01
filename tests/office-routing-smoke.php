@@ -575,17 +575,32 @@ install_pad_reviews($db);
     $counterBeforeRead = $db->query('SELECT SUM(last_number) FROM document_number_series')->fetchColumn();
     $settings = $http('/api/admin/file-codes', 'GET', '', 'application/json', 5, 'admin');
     routing_check($settings['status'] === 200 && $settings['data']['data']['current_year'] === $year, 'Administrators can read the current Manila-year file-code settings.');
+    $recordsFileCodesPath = '/api/doc_router/routing/management/file-codes';
+    $recordsSettings = $http($recordsFileCodesPath, 'GET', '', 'application/json', 4, 'ovp_central_records');
+    routing_check($recordsSettings['status'] === 200 && $recordsSettings['data'] === $settings['data'], 'Central Records reads the same annual series as Administration.');
     routing_check($counterBeforeRead === $db->query('SELECT SUM(last_number) FROM document_number_series')->fetchColumn(), 'Reading settings does not allocate or reserve a number.');
     routing_check($http('/api/admin/file-codes', 'GET', '', 'application/json', 2, 'sksu_officials')['status'] === 403, 'Office staff cannot read file-code administration.');
+    routing_check($http($recordsFileCodesPath, 'GET', '', 'application/json', 2, 'sksu_officials')['status'] === 403, 'Office staff cannot read Central Records file-code settings.');
+    foreach (array('/api/admin/file-codes', '/api/admin/accounts', '/api/admin/database') as $adminPath) {
+        routing_check($http($adminPath, 'GET', '', 'application/json', 4, 'ovp_central_records')['status'] === 403, 'Central Records cannot use ' . $adminPath . '.');
+    }
     $edit = array('year' => $year, 'next_number' => 6549, 'expected_next_number' => $settings['data']['data']['selected']['next_number']);
     routing_check($http('/api/admin/file-codes', 'PATCH', json_encode($edit), 'application/json', 2, 'sksu_officials')['status'] === 403, 'Office staff cannot change the file-code counter.');
+    routing_check($http($recordsFileCodesPath, 'PATCH', json_encode($edit), 'application/json', 2, 'sksu_officials')['status'] === 403, 'Office staff cannot change the file-code counter through Central Records.');
     $savedSettings = $http('/api/admin/file-codes', 'PATCH', json_encode($edit), 'application/json', 5, 'admin');
     routing_check($savedSettings['status'] === 200 && $savedSettings['data']['data']['selected']['preview'] === DocumentFileCodes::format($year, 6549), 'Administrator edits persist the requested next file code.');
     $adjusted = save_fixture($one, fixture_registration('file-code-adjusted-0001'));
     routing_check($adjusted['reference_no'] === DocumentFileCodes::format($year, 6549), 'The next real registration uses the administrator-configured number.');
     routing_check($one->record($reference)['reference_no'] === $reference, 'Editing the counter preserves existing document references.');
     routing_check($http('/api/admin/file-codes', 'PATCH', json_encode($edit), 'application/json', 5, 'admin')['status'] === 409, 'An edit based on a stale number cannot overwrite a concurrent registration.');
-    $edit['expected_next_number'] = 6550; $edit['next_number'] = 1;
+    $edit['expected_next_number'] = 6550; $edit['next_number'] = 6560;
+    $recordsSaved = $http($recordsFileCodesPath, 'PATCH', json_encode($edit), 'application/json', 4, 'ovp_central_records');
+    $adminSettings = $http('/api/admin/file-codes', 'GET', '', 'application/json', 5, 'admin');
+    routing_check($recordsSaved['status'] === 200 && $adminSettings['status'] === 200
+        && $adminSettings['data']['data']['selected']['next_number'] === 6560, 'A Central Records save advances the same counter shown in Administration.');
+    $recordsAdjusted = save_fixture($one, fixture_registration('file-code-records-adjusted'));
+    routing_check($recordsAdjusted['reference_no'] === DocumentFileCodes::format($year, 6560), 'The next real registration uses the Central Records-configured number.');
+    $edit['expected_next_number'] = 6561; $edit['next_number'] = 1;
     routing_check($http('/api/admin/file-codes', 'PATCH', json_encode($edit), 'application/json', 5, 'admin')['status'] === 422, 'Previously issued and reserved numbers cannot be reused.');
     foreach (array(0, -1, 1.5, true, array(), 4294967296) as $invalidNext) {
         $edit['next_number'] = $invalidNext;
